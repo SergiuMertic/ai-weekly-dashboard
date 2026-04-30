@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Weekly — YouTube Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0e1117; --surface: #161b26; --card: #1c2333;
+  --border: rgba(255,255,255,0.08); --text: #e2e8f0;
+  --muted: #8892a4; --accent: #3b82f6; --red: #E24B4A;
+  --green: #22c55e; --amber: #f59e0b; --green-dim: rgba(34,197,94,0.12);
+  --amber-dim: rgba(245,158,11,0.12); --red-dim: rgba(232,76,74,0.12);
+}
+body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.6; min-height: 100vh; }
+.container { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+/* Setup */
+.setup-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; max-width: 480px; margin: 4rem auto; }
+.logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 1.25rem; }
+.yt-icon { width: 40px; height: 40px; background: var(--red); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.setup-card h1 { font-size: 18px; font-weight: 600; }
+.setup-card p { color: var(--muted); font-size: 13px; margin: 0.5rem 0 1.25rem; line-height: 1.7; }
+input[type="password"], input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; transition: border-color 0.2s; margin-bottom: 10px; }
+input:focus { border-color: var(--accent); }
+.btn { background: var(--accent); color: white; border: none; border-radius: 8px; padding: 10px 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: opacity 0.2s; }
+.btn:hover { opacity: 0.85; }
+.btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; transition: all 0.15s; }
+.btn-ghost:hover { border-color: var(--muted); color: var(--text); }
+.btn-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.error { color: #f87171; font-size: 13px; margin-top: 10px; display: none; padding: 8px 0; }
+.tip { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.2); border-radius: 8px; padding: 12px 14px; margin-top: 1.25rem; font-size: 12px; color: var(--muted); line-height: 1.7; }
+.tip strong { color: var(--text); font-weight: 500; }
+
+/* Dashboard layout */
+#dash { display: none; }
+.dash-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 10px; }
+.dash-header h1 { font-size: 20px; font-weight: 600; }
+.dash-header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.header-actions { display: flex; gap: 8px; }
+
+/* Section label */
+.section-label { font-size: 11px; color: var(--muted); letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 10px; margin-top: 1.5rem; }
+
+/* Metric cards */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 0; }
+.metric { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.metric .label { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+.metric .value { font-size: 24px; font-weight: 600; }
+.metric .sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* Health cards */
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.health-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.health-card .h-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+.health-card .h-value { font-size: 18px; font-weight: 600; }
+.health-card .h-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* Milestone */
+.milestone-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.milestone-bar-bg { background: rgba(255,255,255,0.07); border-radius: 20px; height: 8px; margin: 10px 0 8px; overflow: hidden; }
+.milestone-bar-fill { height: 100%; border-radius: 20px; background: linear-gradient(90deg, var(--accent), #818cf8); transition: width 0.6s ease; }
+.milestone-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+/* Top performer */
+.top-card { background: var(--card); border: 1px solid rgba(34,197,94,0.25); border-radius: 10px; padding: 14px 16px; display: none; flex-direction: row; gap: 12px; align-items: center; flex-wrap: wrap; }
+.badge-green { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--green-dim); color: var(--green); white-space: nowrap; }
+.badge-amber { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--amber-dim); color: var(--amber); white-space: nowrap; }
+.badge-red { display: inline-block; font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--red-dim); color: #f87171; white-space: nowrap; }
+.top-thumb { width: 80px; height: 45px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: var(--surface); }
+.top-info { flex: 1; min-width: 160px; }
+.top-info p { font-size: 13px; font-weight: 500; }
+.top-info span { font-size: 12px; color: var(--muted); }
+
+/* Charts */
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 640px) { .charts-grid { grid-template-columns: 1fr; } }
+.chart-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.chart-card .c-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+.chart-inner { position: relative; width: 100%; height: 180px; }
+
+/* Keywords */
+.keywords-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.kw-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.kw-tag { background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.2); color: #93c5fd; border-radius: 20px; padding: 4px 12px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.kw-count { background: rgba(59,130,246,0.2); border-radius: 10px; padding: 1px 6px; font-size: 11px; font-weight: 600; }
+
+/* Video table */
+.video-table { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.video-hdr { display: grid; grid-template-columns: 56px minmax(0,1fr) 80px 70px 72px 80px; gap: 8px; padding: 10px 14px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+.video-row { display: grid; grid-template-columns: 56px minmax(0,1fr) 80px 70px 72px 80px; gap: 8px; padding: 10px 14px; font-size: 13px; align-items: center; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; text-decoration: none; color: inherit; }
+.video-row:last-child { border-bottom: none; }
+.video-row:hover { background: rgba(255,255,255,0.03); }
+.v-thumb { width: 56px; height: 32px; border-radius: 4px; object-fit: cover; background: var(--surface); flex-shrink: 0; }
+.v-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.v-stat { text-align: right; color: var(--muted); }
+.v-perf { text-align: right; }
+
+/* Footer */
+.footer { font-size: 11px; color: var(--muted); margin-top: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.change-key { color: var(--muted); background: none; border: none; font-size: 11px; cursor: pointer; text-decoration: underline; padding: 0; }
+
+/* Loading */
+#loading { display: none; text-align: center; padding: 6rem 0; color: var(--muted); font-size: 14px; }
+.spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Setup -->
+  <div id="setup">
+    <div class="setup-card">
+      <div class="logo-row">
+        <div class="yt-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24"><path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.4 2.8 12 2.8 12 2.8s-4.4 0-6.8.2c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.1.7 11.3v2c0 2.1.3 4.3.3 4.3s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.2 21.8 12 21.8 12 21.8s4.4 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.1.3-4.3v-2C23.3 9.1 23 7 23 7z" fill="white"/><path d="M9.5 15.5v-7l6.5 3.5-6.5 3.5z" fill="#E24B4A"/></svg>
+        </div>
+        <div>
+          <h1>AI Weekly Dashboard</h1>
+          <p style="margin:0;font-size:12px;color:var(--muted)">@TheAIWeekly7</p>
+        </div>
+      </div>
+      <p>Enter your YouTube Data API v3 key to load live channel stats. Requests go directly to Google — your key stays in this page.</p>
+      <input type="password" id="key-input" placeholder="AIza..." />
+      <div class="btn-row">
+        <button class="btn" onclick="connect()">Connect channel</button>
+        <a href="https://console.cloud.google.com/apis/credentials" style="font-size:13px;color:var(--muted)">Get a free key →</a>
+      </div>
+      <div class="error" id="err"></div>
+      <div class="tip">
+        <strong>Free quota:</strong> 10,000 units/day. One full load ≈ 8–12 units.<br>
+        <strong>Tip:</strong> Restrict your key to YouTube Data API v3 in the key settings.
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="spinner"></div>
+    Loading channel data...
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dash">
+
+    <div class="dash-header">
+      <div>
+        <h1 id="ch-name"></h1>
+        <p id="updated-at"></p>
+      </div>
+      <div class="header-actions">
+        <button class="btn-ghost" onclick="loadData()">Refresh</button>
+        <button class="btn-ghost" onclick="switchKey()">Change key</button>
+      </div>
+    </div>
+
+    <!-- Main metrics -->
+    <div class="section-label" style="margin-top:0">Channel overview</div>
+    <div class="metrics">
+      <div class="metric"><div class="label">Subscribers</div><div class="value" id="m-subs"></div><div class="sub" id="m-subs-sub"></div></div>
+      <div class="metric"><div class="label">Total views</div><div class="value" id="m-views"></div></div>
+      <div class="metric"><div class="label">Videos</div><div class="value" id="m-count"></div></div>
+      <div class="metric"><div class="label">Avg views</div><div class="value" id="m-avg"></div><div class="sub">last 10 videos</div></div>
+      <div class="metric"><div class="label">Engagement</div><div class="value" id="m-eng"></div><div class="sub">likes+comments/views</div></div>
+    </div>
+
+    <!-- Health cards -->
+    <div class="section-label">Channel health</div>
+    <div class="health-grid">
+      <div class="health-card"><div class="h-label">Days since last upload</div><div class="h-value" id="h-days"></div><div class="h-sub" id="h-days-sub"></div></div>
+      <div class="health-card"><div class="h-label">Best upload day</div><div class="h-value" id="h-day"></div><div class="h-sub">based on top 5 videos</div></div>
+      <div class="health-card"><div class="h-label">Avg like ratio</div><div class="h-value" id="h-ratio"></div><div class="h-sub">likes per 100 views</div></div>
+      <div class="health-card"><div class="h-label">Upload pace</div><div class="h-value" id="h-pace"></div><div class="h-sub">recent 10 videos</div></div>
+    </div>
+
+    <!-- Milestone -->
+    <div class="section-label">Subscriber milestone</div>
+    <div class="milestone-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span style="font-size:13px;font-weight:500" id="ms-label"></span>
+        <span style="font-size:12px;color:var(--muted)" id="ms-needed"></span>
+      </div>
+      <div class="milestone-bar-bg"><div class="milestone-bar-fill" id="ms-bar" style="width:0%"></div></div>
+      <div class="milestone-row">
+        <span id="ms-from"></span>
+        <span id="ms-pct"></span>
+        <span id="ms-to"></span>
+      </div>
+    </div>
+
+    <!-- Top performer -->
+    <div class="section-label">Top performer</div>
+    <div class="top-card" id="top-card">
+      <img class="top-thumb" id="top-thumb" src="" alt="thumbnail" />
+      <span class="badge-green">Best video</span>
+      <div class="top-info">
+        <p id="top-title"></p>
+        <span id="top-stats"></span>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="section-label">Performance charts</div>
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="c-label">Views per video</div>
+        <div class="chart-inner"><canvas id="vchart" role="img" aria-label="Bar chart of views per recent video">Views per video</canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="c-label">Like ratio per video (%)</div>
+        <div class="chart-inner"><canvas id="lchart" role="img" aria-label="Bar chart of like ratio per recent video">Like ratio per video</canvas></div>
+      </div>
+    </div>
+
+    <!-- Keywords -->
+    <div class="section-label">Title keywords</div>
+    <div class="keywords-card">
+      <div style="font-size:12px;color:var(--muted)">Most used words across your recent video titles</div>
+      <div class="kw-grid" id="kw-grid"></div>
+    </div>
+
+    <!-- Video table -->
+    <div class="section-label">Recent videos</div>
+    <div class="video-table">
+      <div class="video-hdr">
+        <span></span>
+        <span>Title</span>
+        <span style="text-align:right">Views</span>
+        <span style="text-align:right">Likes</span>
+        <span style="text-align:right">Comments</span>
+        <span style="text-align:right">Performance</span>
+      </div>
+      <div id="vid-list"></div>
+    </div>
+
+    <div class="footer">
+      <button class="change-key" onclick="switchKey()">Change API key</button>
+      <span>Quota used: ~8–12 units per load · <a href="https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas" style="color:var(--muted)">Check usage</a></span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const YT = 'https://www.googleapis.com/youtube/v3';
+const HANDLE = 'TheAIWeekly7';
+let apiKey = '';
+let chartV = null, chartL = null;
+
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const STOP = new Set(['the','a','an','and','or','of','in','is','to','for','on','with','my','your','how','what','why','this','that','are','was','will','its','it','be','has','have','i','new','vs','amp','at','by','from','as','up','our','can','not','do','all','us','ai','about','more','you','so','but','if','we','they','get','just','one','no']);
+
+function fmt(n) {
+  const v = parseInt(n) || 0;
+  if (v >= 1000000) return (v/1000000).toFixed(1)+'M';
+  if (v >= 1000) return (v/1000).toFixed(1)+'K';
+  return v.toLocaleString();
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function connect() {
+  const k = document.getElementById('key-input').value.trim();
+  if (!k) return;
+  apiKey = k;
+  document.getElementById('err').style.display = 'none';
+  loadData();
+}
+
+function switchKey() {
+  document.getElementById('dash').style.display = 'none';
+  document.getElementById('setup').style.display = 'block';
+}
+
+function daysSince(dateStr) {
+  const d = new Date(dateStr);
+  const now = new Date();
+  return Math.floor((now - d) / (1000 * 60 * 60 * 24));
+}
+
+function nextMilestone(subs) {
+  const milestones = [100,500,1000,5000,10000,50000,100000,500000,1000000];
+  for (const m of milestones) { if (subs < m) return m; }
+  return 10000000;
+}
+
+function prevMilestone(subs) {
+  const milestones = [0,100,500,1000,5000,10000,50000,100000,500000,1000000];
+  for (let i = milestones.length-1; i >= 0; i--) { if (subs >= milestones[i]) return milestones[i]; }
+  return 0;
+}
+
+function getKeywords(videos) {
+  const freq = {};
+  videos.forEach(v => {
+    const words = v.snippet.title.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/);
+    words.forEach(w => {
+      if (w.length > 2 && !STOP.has(w)) freq[w] = (freq[w]||0)+1;
+    });
+  });
+  return Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,12);
+}
+
+function getBestDay(videos) {
+  const sorted = [...videos].sort((a,b)=>(parseInt(b.statistics.viewCount)||0)-(parseInt(a.statistics.viewCount)||0));
+  const top5 = sorted.slice(0,5);
+  const dayCounts = {};
+  top5.forEach(v => {
+    const d = DAYS[new Date(v.snippet.publishedAt).getDay()];
+    dayCounts[d] = (dayCounts[d]||0)+1;
+  });
+  return Object.entries(dayCounts).sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+}
+
+function getUploadPace(videos) {
+  if (videos.length < 2) return '—';
+  const dates = videos.map(v => new Date(v.snippet.publishedAt)).sort((a,b)=>a-b);
+  const spans = [];
+  for (let i=1; i<dates.length; i++) spans.push((dates[i]-dates[i-1])/(1000*60*60*24));
+  const avg = spans.reduce((a,b)=>a+b,0)/spans.length;
+  if (avg < 1.5) return 'Daily';
+  if (avg < 4) return 'Every ' + Math.round(avg) + ' days';
+  if (avg < 9) return 'Weekly';
+  return 'Every ' + Math.round(avg) + ' days';
+}
+
+async function loadData() {
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('dash').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+
+  try {
+    const cr = await fetch(`${YT}/channels?part=statistics,snippet&forHandle=${HANDLE}&key=${apiKey}`);
+    const cd = await cr.json();
+    if (cd.error) throw new Error(cd.error.message);
+    if (!cd.items?.length) throw new Error('Channel not found. Check the API key and that YouTube Data API v3 is enabled.');
+
+    const ch = cd.items[0];
+    const st = ch.statistics;
+
+    const sr = await fetch(`${YT}/search?channelId=${ch.id}&part=snippet&order=date&maxResults=10&type=video&key=${apiKey}`);
+    const sd = await sr.json();
+    if (sd.error) throw new Error(sd.error.message);
+
+    const ids = (sd.items||[]).map(v=>v.id.videoId).join(',');
+    let videos = [];
+    if (ids) {
+      const vr = await fetch(`${YT}/videos?part=statistics,snippet&id=${ids}&key=${apiKey}`);
+      const vd = await vr.json();
+      if (vd.error) throw new Error(vd.error.message);
+      videos = vd.items || [];
+    }
+
+    // ---- Header ----
+    document.getElementById('ch-name').textContent = ch.snippet.title;
+    document.getElementById('updated-at').textContent = 'Updated ' + new Date().toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+
+    // ---- Main metrics ----
+    const subs = parseInt(st.subscriberCount) || 0;
+    const hidden = st.hiddenSubscriberCount;
+    document.getElementById('m-subs').textContent = hidden ? 'Hidden' : fmt(subs);
+    document.getElementById('m-views').textContent = fmt(st.viewCount);
+    document.getElementById('m-count').textContent = fmt(st.videoCount);
+
+    let avgViews = 0, engRate = '—';
+    if (videos.length) {
+      const totV = videos.reduce((s,v)=>s+(parseInt(v.statistics.viewCount)||0),0);
+      const totL = videos.reduce((s,v)=>s+(parseInt(v.statistics.likeCount)||0),0);
+      const totC = videos.reduce((s,v)=>s+(parseInt(v.statistics.commentCount)||0),0);
+      avgViews = Math.round(totV/videos.length);
+      document.getElementById('m-avg').textContent = fmt(avgViews);
+      engRate = totV > 0 ? ((totL+totC)/totV*100).toFixed(2)+'%' : '—';
+      document.getElementById('m-eng').textContent = engRate;
+    } else {
+      document.getElementById('m-avg').textContent = '—';
+      document.getElementById('m-eng').textContent = '—';
+    }
+
+    // ---- Health cards ----
+    if (videos.length) {
+      const latest = videos.reduce((a,b)=>new Date(a.snippet.publishedAt)>new Date(b.snippet.publishedAt)?a:b);
+      const days = daysSince(latest.snippet.publishedAt);
+      document.getElementById('h-days').textContent = days === 0 ? 'Today' : days + 'd';
+      document.getElementById('h-days-sub').textContent = days === 0 ? 'Uploaded today' : days <= 3 ? 'Recently active' : days <= 7 ? 'Upload soon' : 'Consider uploading';
+
+      document.getElementById('h-day').textContent = getBestDay(videos);
+
+      const totL2 = videos.reduce((s,v)=>s+(parseInt(v.statistics.likeCount)||0),0);
+      const totV2 = videos.reduce((s,v)=>s+(parseInt(v.statistics.viewCount)||0),0);
+      const ratio = totV2 > 0 ? (totL2/totV2*100).toFixed(1) : '0';
+      document.getElementById('h-ratio').textContent = ratio + '%';
+
+      document.getElementById('h-pace').textContent = getUploadPace(videos);
+    }
+
+    // ---- Milestone ----
+    if (!hidden) {
+      const nextM = nextMilestone(subs);
+      const prevM = prevMilestone(subs);
+      const pct = Math.min(100, Math.round((subs-prevM)/(nextM-prevM)*100));
+      document.getElementById('ms-label').textContent = fmt(subs) + ' → ' + fmt(nextM) + ' subscribers';
+      document.getElementById('ms-needed').textContent = fmt(nextM-subs) + ' to go';
+      document.getElementById('ms-bar').style.width = pct + '%';
+      document.getElementById('ms-from').textContent = fmt(prevM);
+      document.getElementById('ms-pct').textContent = pct + '% there';
+      document.getElementById('ms-to').textContent = fmt(nextM);
+    } else {
+      document.getElementById('ms-label').textContent = 'Subscriber count hidden';
+      document.getElementById('ms-needed').textContent = '';
+    }
+
+    // ---- Top performer ----
+    if (videos.length) {
+      const top = videos.reduce((a,b)=>(parseInt(a.statistics.viewCount)||0)>=(parseInt(b.statistics.viewCount)||0)?a:b);
+      document.getElementById('top-thumb').src = top.snippet.thumbnails.medium?.url || top.snippet.thumbnails.default?.url || '';
+      document.getElementById('top-title').textContent = top.snippet.title;
+      const lr = parseInt(top.statistics.viewCount) > 0
+        ? (parseInt(top.statistics.likeCount)/parseInt(top.statistics.viewCount)*100).toFixed(1) + '% like ratio'
+        : '';
+      document.getElementById('top-stats').textContent =
+        fmt(top.statistics.viewCount) + ' views · ' +
+        fmt(top.statistics.likeCount) + ' likes · ' +
+        fmt(top.statistics.commentCount) + ' comments · ' + lr;
+      document.getElementById('top-card').style.display = 'flex';
+    }
+
+    // ---- Charts ----
+    if (videos.length) {
+      const rev = [...videos].reverse();
+      const labels = rev.map((_,i)=>`#${i+1}`);
+      const viewVals = rev.map(v=>parseInt(v.statistics.viewCount)||0);
+      const likeRatios = rev.map(v=>{
+        const views = parseInt(v.statistics.viewCount)||0;
+        const likes = parseInt(v.statistics.likeCount)||0;
+        return views > 0 ? parseFloat((likes/views*100).toFixed(2)) : 0;
+      });
+
+      const gridCol = 'rgba(255,255,255,0.06)';
+      const lblCol = '#8892a4';
+
+      if (chartV) chartV.destroy();
+      chartV = new Chart(document.getElementById('vchart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label:'Views', data:viewVals, backgroundColor:'#3b82f6', borderRadius:4 }] },
+        options: {
+          responsive:true, maintainAspectRatio:false,
+          plugins:{ legend:{display:false}, tooltip:{callbacks:{label:ctx=>' '+fmt(ctx.raw)+' views'}} },
+          scales:{
+            x:{grid:{color:gridCol},ticks:{color:lblCol,font:{size:11}}},
+            y:{grid:{color:gridCol},ticks:{color:lblCol,font:{size:11},callback:v=>fmt(v)}}
+          }
+        }
+      });
+
+      if (chartL) chartL.destroy();
+      chartL = new Chart(document.getElementById('lchart'), {
+        type: 'bar',
+        data: { labels, datasets: [{ label:'Like ratio', data:likeRatios, backgroundColor:'#22c55e', borderRadius:4 }] },
+        options: {
+          responsive:true, maintainAspectRatio:false,
+          plugins:{ legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.raw}%`}} },
+          scales:{
+            x:{grid:{color:gridCol},ticks:{color:lblCol,font:{size:11}}},
+            y:{grid:{color:gridCol},ticks:{color:lblCol,font:{size:11},callback:v=>v+'%'}}
+          }
+        }
+      });
+    }
+
+    // ---- Keywords ----
+    if (videos.length) {
+      const kws = getKeywords(videos);
+      document.getElementById('kw-grid').innerHTML = kws.map(([w,c])=>
+        `<span class="kw-tag">${w}<span class="kw-count">${c}</span></span>`
+      ).join('');
+    }
+
+    // ---- Video table ----
+    if (videos.length) {
+      document.getElementById('vid-list').innerHTML = videos.map(v => {
+        const views = parseInt(v.statistics.viewCount)||0;
+        const likes = parseInt(v.statistics.likeCount)||0;
+        const comments = parseInt(v.statistics.commentCount)||0;
+        const t = v.snippet.title.length > 52 ? v.snippet.title.slice(0,52)+'…' : v.snippet.title;
+        const thumb = v.snippet.thumbnails.default?.url || '';
+        const url = `https://www.youtube.com/watch?v=${v.id}`;
+
+        let perfBadge, perfColor;
+        if (avgViews === 0) { perfBadge='—'; perfColor=''; }
+        else if (views >= avgViews*1.5) { perfBadge='Above avg'; perfColor='style="color:var(--green)"'; }
+        else if (views >= avgViews*0.7) { perfBadge='Average'; perfColor='style="color:var(--amber)"'; }
+        else { perfBadge='Below avg'; perfColor='style="color:#f87171"'; }
+
+        return `<a class="video-row" href="${url}" target="_blank" rel="noopener">
+          <img class="v-thumb" src="${thumb}" alt="" loading="lazy" />
+          <span class="v-title">${t}</span>
+          <span class="v-stat">${fmt(views)}</span>
+          <span class="v-stat">${fmt(likes)}</span>
+          <span class="v-stat">${fmt(comments)}</span>
+          <span class="v-perf" ${perfColor}>${perfBadge}</span>
+        </a>`;
+      }).join('');
+    }
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dash').style.display = 'block';
+
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('setup').style.display = 'block';
+    showErr('Error: ' + e.message);
+  }
+}
+
+document.getElementById('key-input').addEventListener('keydown', e => { if(e.key==='Enter') connect(); });
+</script>
+</body>
+</html>
